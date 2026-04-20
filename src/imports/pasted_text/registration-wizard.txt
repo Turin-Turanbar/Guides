@@ -1,0 +1,308 @@
+# Prompt: Guide Registration Wizard Modal — GuidesDesign (v2)
+
+---
+
+On the button add this interaction: this whole segment should be in a wizard modal.
+
+When the registration button is clicked, open `<RegistrationWizard>` as a `<UiDialog>` modal. All registration logic lives inside this modal across 3 steps. The modal is controlled via a `v-model:open` boolean from the parent.
+
+---
+
+## Context
+
+You are building a feature for **GuidesDesign**, a Nuxt 4 application with the following stack:
+
+- **Framework:** Nuxt 4, Vue 3 (`<script setup lang="ts">`)
+- **Component library:** shadcn-vue `^2.6.2` (`reka-vega` style) — all components use the `Ui` prefix: `<UiDialog>`, `<UiButton>`, `<UiInput>`, `<UiLabel>`, `<UiCheckbox>`, etc.
+- **Styling:** Tailwind CSS v4 (via `@tailwindcss/vite` — no `tailwind.config.js`)
+- **Color tokens:** CSS custom properties in OKLCH — use only Tailwind semantic utilities: `bg-background`, `text-foreground`, `bg-primary`, `text-primary-foreground`, `bg-muted`, `text-muted-foreground`, `border-border`, `text-destructive`, `bg-accent`, `bg-card`. **Never hardcode hex or rgb values.**
+- **Dark mode:** class-driven (`.dark` ancestor) — tokens resolve automatically
+- **Typography:** `--font-sans` → Inter Variable. Apply `font-sans` on the modal root.
+- **Icons:** `lucide-vue-next` (`Eye`, `EyeOff`, `Check`, `X`, `Upload`, `ChevronRight`)
+- **Utilities:** `cn()` from `@/lib/utils` (clsx + tailwind-merge)
+- **Aliases:** `@/components`, `@/components/ui`, `@/lib`, `@/composables`
+
+---
+
+## Language Toggle
+
+Include a `lang` ref (default: `'ka'`) toggled by a `KA / EN` ghost button in the modal header. Every visible string — labels, placeholders, button text, helper text, error messages, step titles — must be looked up from a `labels` object keyed by `lang`. Provide full `ka` (Georgian) and `en` (English) values for every string. Never hardcode display text in the template.
+
+---
+
+## User Type — Resident vs Non-Resident
+
+**Step 1 begins with a user type selector** — two large radio cards rendered side by side at the top of the step, before any other fields:
+
+| Value | Georgian | English |
+|---|---|---|
+| `resident` | საქართველოს მოქალაქეობის ან ბინადრობის მქონე პირი | Georgian citizen or resident |
+| `non_resident` | საქართველოს ბინადრობის არ მქონე უცხო ქვეყნის მოქალაქე | Foreign national without Georgian residency |
+
+Selecting a user type **immediately** re-renders the fields below the selector within Step 1 and affects Step 2. Use `v-if` / `v-else` driven by `formData.userType`. Do not unmount the radio cards when a type is selected — keep them visible as the active selection indicator throughout Step 1.
+
+---
+
+## Wizard Structure: 3 Steps
+
+---
+
+### Step 1 — Registration File (სარეგისტრაციო ნაფილი / Registration File)
+
+#### Top of step — User Type Radio Cards (always visible in Step 1)
+
+Two cards, full-width row. Selected card: `border-primary bg-accent`. Unselected: `border-border bg-card hover:bg-accent/50`. Each card has a radio circle indicator on the left.
+
+#### Fields — conditioned by `userType`
+
+**IF `resident`:**
+
+| Field | Type | Georgian Label | English Label | Notes |
+|---|---|---|---|---|
+| Personal ID Number | Text | პირადი ნომერი | Personal ID Number | Required |
+| First Name | Text | სახელი (ქართულად) | First Name (Georgian) | Georgian script |
+| Last Name | Text | გვარი (ქართულად) | Last Name (Georgian) | Georgian script |
+| Phone | Tel | ტელეფონის ნომერი | Phone Number | Required — show red `ვერიფი / Verify` badge |
+| Email | Email | ელ-ფოსტა | Email | Required — show red `ვერიფი / Verify` badge |
+| Password | Password | პაროლი | Password | Show/hide toggle |
+| Confirm Password | Password | გაიმეორე პაროლი | Confirm Password | Must match Password |
+
+**IF `non_resident`:**
+
+| Field | Type | Georgian Label | English Label | Notes |
+|---|---|---|---|---|
+| Personal ID / Passport No. | Text | პირადი ნომერი / პასპორტი | ID / Passport Number | Required |
+| First Name | Text | სახელი (ინგლისურად) | First Name (Latin) | Latin script only |
+| Last Name | Text | გვარი (ინგლისურად) | Last Name (Latin) | Latin script only |
+| Phone | Tel | ტელეფონის ნომერი | Phone Number | Required — show red `ვერიფი / Verify` badge |
+| Email | Email | ელ-ფოსტა | Email | Required — show red `ვერიფი / Verify` badge |
+| Password | Password | პაროლი | Password | Show/hide toggle |
+| Confirm Password | Password | გაიმეორე პაროლი | Confirm Password | Must match Password |
+
+**Verify badges:** Render as `<span class="text-destructive text-xs font-semibold ml-2">` next to the field label — matching the red "ვერიფ" labels highlighted in the original form.
+
+**Password fields:** Include a `<button type="button">` with `Eye` / `EyeOff` icon inside the input's right slot to toggle visibility. Use `inputType` computed per field.
+
+---
+
+### Step 2 — Declaration File (განაცხადის ნაფილი / Declaration File)
+
+This step **differs entirely** based on `userType`.
+
+---
+
+**IF `resident`:**
+
+| Field | Type | Georgian | English | Notes |
+|---|---|---|---|---|
+| Employment Type | Radio cards (2) | თვითდასაქმებული / დასაქმებული | Self-employed / Employed | Mutually exclusive, styled as checkbox cards |
+| Photo | File upload | ფოტო (შესაბამისი სტანდარტებით) | Photo (per standards) | — |
+| ID / Passport Copy | File upload | მოქმედი პირადობის მოქმობის ან პასპორტის ასლი | Copy of valid ID or Passport | — |
+
+Employment type cards: two equal-width cards in a row. Each has a checkbox icon on the left. Selecting one deselects the other. Selected state: `border-primary bg-accent`. Required — block step advancement if empty.
+
+---
+
+**IF `non_resident`:**
+
+Non-residents **do not see Employment Type cards** (they cannot be self-employed or employed under this form).
+
+| Field | Type | Georgian | English | Notes |
+|---|---|---|---|---|
+| Work Permit | File upload | შრომის უფლება (ჯანდაცვის სამინისტროს გაცემული) | Right to Work (issued by Ministry of Health) | Required — non-residents only |
+| Photo | File upload | ფოტო (შესაბამისი სტანდარტებით) | Photo (per standards) | — |
+| Passport Copy | File upload | მოქმედი პასპორტის ასლი | Copy of valid Passport | — |
+
+---
+
+**File upload component pattern (used in both Step 2 and Step 3):**
+
+Create a reusable internal composable or inline pattern. Each file upload field renders as:
+
+```
+[ Upload icon ]  Label text                        [ ვადა / Upload ▸ ]
+                 filename.pdf  ×                   (after selection)
+```
+
+- A dashed border zone: `border-2 border-dashed border-border rounded-lg p-3 flex items-center justify-between`
+- `hover:border-primary transition-colors`
+- A hidden `<input type="file">` triggered by an `<UiButton variant="outline" size="sm">` labeled "ვადა / Upload"
+- After file selection: show truncated filename (max 24 chars) in `text-foreground text-sm` + an `X` icon button to clear
+- Before selection: show muted placeholder text
+- Required fields show `text-destructive text-sm mt-1` error if empty on step advance
+
+---
+
+### Step 3 — Guide Type & Documents (გიდის ტიპი / Guide Type)
+
+This step is **identical for both user types**.
+
+#### Guide Type Selection — Radio cards (inline reveal)
+
+Two full-width radio cards side by side:
+
+| Value | Georgian | English |
+|---|---|---|
+| `ifmga` | ვარ IFMGA მოქმედი წევრი | I am an active IFMGA member |
+| `non_ifmga` | არ ვარ IFMGA მოქმედი წევრი | I am not an active IFMGA member |
+
+Selecting one **immediately reveals** its document section below via `v-show` + CSS `transition` (opacity + translateY). The other section collapses.
+
+---
+
+**IF `ifmga`:**
+
+| Field | Georgian | English |
+|---|---|---|
+| Certification document | დამადასტურებელი დოკუმენტი | Certification document |
+
+One file upload input.
+
+---
+
+**IF `non_ifmga`:**
+
+| Field | Georgian | English |
+|---|---|---|
+| CPD document | განგრძობითი პროფესიული განვითარების დამადასტურებელი დოკუმენტი (CPD) | Continuing Professional Development document (CPD) |
+| Professional liability insurance | პროფესიული პასუხისმგებლობის დაზღვევა | Professional liability insurance |
+| First aid certificate | პირველი სამედიცინო დახმარება | First aid certificate |
+
+Three file upload inputs.
+
+---
+
+#### Guide Specialization — bottom of Step 3 (all users)
+
+Three independent checkboxes:
+
+| Value | Georgian | English |
+|---|---|---|
+| `mountain` | სამთო | Mountain |
+| `ski` | სათხილამურო | Ski |
+| `alpine` | ალპური | Alpine |
+
+**Mountain supersedes Alpine and Ski:** If `mountain` is checked → auto-uncheck `ski` and `alpine`, visually disable their checkboxes (opacity-50, pointer-events-none), and show helper text:
+
+- `ka`: `"სამთო გიდის სერტიფიკატი მოიცავს ალპურ და სათხილამურო სერტიფიკატებს"`
+- `en`: `"Mountain Guide certification includes Alpine and Ski"`
+
+Use `text-muted-foreground text-sm mt-1` for this helper.
+
+---
+
+## Modal Shell
+
+- `<UiDialog v-model:open="open">` → `<UiDialogContent class="sm:max-w-[600px] p-0">`
+- **Header** (`p-6 pb-4 border-b border-border`):
+  - Left: `<UiDialogTitle>` — current step title
+  - Right: `KA/EN` ghost toggle button + `X` close button (both `<UiButton variant="ghost" size="icon">`)
+- **Step indicator** (horizontal, below header, `px-6 py-4`):
+  - 3 numbered nodes connected by lines
+  - Completed: `bg-primary text-primary-foreground` + `Check` icon replacing the number
+  - Current: `bg-primary text-primary-foreground` with ring `ring-2 ring-primary/30`
+  - Upcoming: `bg-muted text-muted-foreground`
+  - Connector lines: `bg-primary` for completed segments, `bg-border` for upcoming
+  - Step labels below each node (hidden on mobile, visible `md:block`)
+- **Body** (`px-6 py-5 overflow-y-auto max-h-[60vh]`): step content with `<Transition name="slide-fade">`
+- **Footer** (`px-6 py-4 border-t border-border flex justify-between items-center`):
+  - Left: `<UiButton variant="outline">` — "უკან / Back" — hidden on step 1
+  - Right: `<UiButton variant="default">` — "შემდეგი / Next" (steps 1–2) / "გაგზავნა / Submit" (step 3)
+
+---
+
+## Form State
+
+```ts
+const formData = reactive({
+  // User type
+  userType: '' as 'resident' | 'non_resident' | '',
+
+  // Step 1 — shared
+  idNumber: '',
+  phone: '',
+  email: '',
+  password: '',
+  confirmPassword: '',
+
+  // Step 1 — resident only
+  firstNameGeo: '',
+  lastNameGeo: '',
+
+  // Step 1 — non-resident only
+  firstNameLatin: '',
+  lastNameLatin: '',
+
+  // Step 2 — resident only
+  employmentType: '' as 'self' | 'employed' | '',
+
+  // Step 2 — non-resident only
+  workPermit: null as File | null,
+
+  // Step 2 — shared
+  photo: null as File | null,
+  idCopy: null as File | null,
+
+  // Step 3
+  guideType: '' as 'ifmga' | 'non_ifmga' | '',
+  certDoc: null as File | null,
+  cpdDoc: null as File | null,
+  insuranceDoc: null as File | null,
+  firstAidDoc: null as File | null,
+  specializations: [] as ('mountain' | 'ski' | 'alpine')[],
+})
+```
+
+---
+
+## Validation
+
+- Validate on "Next" / "Submit" click only — never on mount
+- Clear a field's error the moment the user begins correcting it (`@input` / `@change`)
+- Errors render as `<p class="text-destructive text-sm mt-1">` beneath the relevant field
+- Confirm Password: validate match on blur
+- Step 2 `employmentType` required only if `userType === 'resident'`
+- Step 2 `workPermit` required only if `userType === 'non_resident'`
+- Specializations: at least one must be selected before submission
+
+**On successful Step 3 submit:**
+1. `emit('submit', toRaw(formData))`
+2. Replace modal body with a centered success state: `Check` icon (green, `text-primary`) + success message
+3. Auto-close after 2000ms
+4. Use `tw-animate-css` class `animate-fade-in` on the success state
+
+---
+
+## Transitions
+
+```css
+/* <style scoped> */
+.slide-fade-enter-active,
+.slide-fade-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.slide-fade-enter-from {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.slide-fade-leave-to {
+  opacity: 0;
+  transform: translateX(-16px);
+}
+```
+
+---
+
+## Output
+
+Single file: `app/components/RegistrationWizard.vue`
+
+1. `<script setup lang="ts">` — all state, computed, methods, labels object
+2. `<template>` — full markup
+3. `<style scoped>` — slide-fade transition only
+
+Rules:
+- No `<form>` elements — use `<div>` with keyboard handlers
+- No hardcoded colors — token utilities only
+- No sub-components — everything inline in one file
+- No imports beyond what the stated stack provides
